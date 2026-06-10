@@ -1,5 +1,72 @@
 # Changelog
 
+## [1.58.0.0] - 2026-06-11
+
+## **`/pr-prep` audits your branch against open upstream work before you file.**
+## **Duplicate commits get caught in ~30s, not after a maintainer closes your PR.**
+
+New `/pr-prep` skill: a pre-PR upstream duplicate audit. It walks `git log
+base..HEAD`, derives search keywords per commit from the subject and changed file
+paths, queries the upstream repo's open issues and PRs through `gh`, and scores
+every commit against what is already in flight. Each commit lands in one of four
+buckets (EXACT_DUP, OVERLAP, SIBLING, CLEAN) and an exact duplicate refuses to
+proceed. Along the way it reads the upstream `CONTRIBUTING.md` to surface the
+pre-push gates and test conventions you have to pass, runs an optional `codex`
+second opinion on CLEAN commits, and checks each commit against the upstream
+repo's own commit-message style. `/ship` runs the whole thing as a Step 1.5 gate
+before any merge, test, or version bump.
+
+### The numbers that matter
+
+Not a synthetic benchmark. Two real branches: the motivating case on
+`garrytan/gbrain`, and this release auditing itself (`/pr-prep` dogfooded on its
+own branch).
+
+| Pre-PR audit of a contributor branch | Before | After |
+|---|---|---|
+| `garrytan/gbrain`, 8-commit branch | 4 of 8 commits duplicated open upstream PRs, filed blind | all 4 flagged before filing |
+| This branch, 12 commits | no check short of manual searching | audited CLEAN in ~30-60s of `gh` queries |
+| A missed duplicate costs | a filed PR, a reviewer triage round, a close, contributor goodwill | one `gh` query round, caught locally |
+
+The 4-of-8 case is the point. Each of those duplicates would have cost a
+maintainer a triage round and a close. The audit turns that into a 30-second
+local check the contributor runs first.
+
+### What this means for you
+
+If you maintain a repo that takes community PRs, `/pr-prep` cuts the duplicate-PR
+triage you do most. If you contribute to one, run it (or let `/ship` run it)
+before you file and you stop racing a PR that is already open. The skill is
+platform-agnostic: it reads the target repo's own `CONTRIBUTING.md` and commit
+history, so it holds your work to that project's conventions, not your personal
+house style.
+
+### Itemized changes
+
+#### Added
+- **`/pr-prep` skill** (`pr-prep/SKILL.md`): per-commit upstream duplicate audit
+  with EXACT_DUP / OVERLAP / SIBLING / CLEAN scoring (title-token and file-overlap
+  Jaccard, state-weighted), EXACT_DUP refusal, upstream `CONTRIBUTING.md`
+  ingestion (Step 1.4), optional `codex` second opinion on CLEAN commits
+  (Step 4.4), per-commit pre-push gate annotation (Step 4.5), and commit-message
+  style conformance against the upstream convention (Step 4.6).
+- **`/ship` Step 1.5 gate**: ship invokes `/pr-prep` with `GSTACK_FROM_SHIP=1`
+  before merge, tests, and version bump. EXACT_DUP aborts ship with resolution
+  paths; skips cleanly on solo repos and `--skip-pr-prep`.
+- **`bin/gstack-pr-prep-score`**: pure, unit-tested collision scorer extracted
+  from the Step 4 bucketing rules, referenced by the skill as the canonical
+  implementation.
+
+#### For contributors
+- `/pr-prep` registered in `AGENTS.md`, `docs/skills.md`,
+  `scripts/proactive-suggestions.json`, and `test/skill-coverage-matrix.ts`
+  (gated on a behavioral scorer test plus the structural floor).
+- `1.5` added to `ALLOWED_SUBSTEPS` for the new ship sub-step (skill-validation
+  step-numbering).
+- Ship golden baselines refreshed for the Claude, Codex, and Factory hosts.
+- `test/pr-prep-score.test.ts`: 13 deterministic cases pinning the scorer's
+  bucket thresholds.
+
 ## [1.57.9.0] - 2026-06-09
 
 ## **Your gstack checkout stays clean when gbrain is installed.**
